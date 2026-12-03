@@ -17,15 +17,16 @@ def get_input(file: str):
 
 def part1(input_file: str):
     trees = get_input(input_file)
+    trees_set = set(trees)
     squares = 0
 
     for i, (x1, y1) in enumerate(trees):
         for x2, y2 in trees[i + 1 :]:
             if y1 != y2:
                 break
-            dx = x2 - x1
-            ny = y1 + dx
-            if (x1, ny) in trees and (x2, ny) in trees:
+            p3 = (x1, y1 + x2 - x1)
+            p4 = (x2, y2 + x2 - x1)
+            if p3 in trees_set and p4 in trees_set:
                 squares += 1
 
     return squares
@@ -33,6 +34,7 @@ def part1(input_file: str):
 
 def part2(input_file: str):
     trees = get_input(input_file)
+    trees_set = set(trees)
     squares = 0
 
     for (x1, y1), (x2, y2) in combinations(trees, 2):
@@ -40,11 +42,9 @@ def part2(input_file: str):
         dy = y2 - y1
         if dx <= 0 or dy < 0:
             continue
-        x3 = x1 - dy
-        y3 = y1 + dx
-        x4 = x2 - dy
-        y4 = y2 + dx
-        if (x3, y3) in trees and (x4, y4) in trees:
+        p3 = (x1 - dy, y1 + dx)
+        p4 = (x2 - dy, y2 + dx)
+        if p3 in trees_set and p4 in trees_set:
             squares += 1
 
     return squares
