@@ -1,27 +1,25 @@
-import numpy as np
+from itertools import pairwise
 
 PART1_SAMPLE_ANSWER = 16
 PART2_SAMPLE_ANSWER = 16
 
 
-def get_input(file: str):
+def get_input(file: str) -> list[str]:
     with open(file, "r") as fd:
-        return tuple(np.array([*line]) for line in fd.read().strip().splitlines())
+        return fd.read().strip().splitlines()
 
 
-def get_fewest_instructions(barcode: np.ndarray) -> int:
-    for instruction_count in range(1, barcode.size + 1):
-        good = True
-        for offset in range(instruction_count):
-            slice = barcode[offset::instruction_count]
-            filtered = slice[slice != "?"]
-            good = len(filtered) == 0 or (filtered == filtered[0]).all()
-            if not good:
-                break
-        if good:
+def get_fewest_instructions(barcode: str) -> int:
+    def is_slice_valid(slice) -> bool:
+        return all(a == b for a, b in pairwise(filter(lambda x: x != "?", slice)))
+
+    for instruction_count in range(1, len(barcode)):
+        if all(
+            is_slice_valid(barcode[offset::instruction_count])
+            for offset in range(instruction_count)
+        ):
             return instruction_count
-            break
-    return 0
+    return len(barcode)
 
 
 def part1(input_file: str):
@@ -31,7 +29,7 @@ def part1(input_file: str):
 
 def part2(input_file: str):
     inp = get_input(input_file)
-    return get_fewest_instructions(np.concat(inp))
+    return get_fewest_instructions("".join(inp))
 
 
 #################################################
