@@ -1,5 +1,4 @@
-from itertools import product
-from collections import deque
+from collections import deque, defaultdict
 
 import numpy as np
 
@@ -7,108 +6,77 @@ PART1_SAMPLE_ANSWER = 6
 PART2_SAMPLE_ANSWER = [12, 22]
 
 
-def get_input(file: str) -> dict[int, tuple[int, ...]]:
+def get_input(file: str) -> dict[int, set[int]]:
     with open(file, "r") as fd:
         inp = fd.read().strip().splitlines()
-    res = dict()
+
+    res = defaultdict(set)
     for line in inp:
-        id, rest = line.split("-")
-        ids = rest.split(",")
-        res[int(id)] = tuple(int(x) for x in ids)
+        id, *rest = map(int, line.replace("-", ",").split(","))
+        for x in rest:
+            res[id].add(x)
+            res[x].add(id)
     return res
 
 
-def generate_all_connections(
-    inp: dict[int, tuple[int, ...]],
-) -> dict[int, set[int]]:
-    res = dict()
-    for k, v in inp.items():
-        for id in v:
-            if k not in res:
-                res[k] = set()
-            if id not in res:
-                res[id] = set()
-            res[k].add(id)
-            res[id].add(k)
-    return res
-
-
-def find_side_ids(map: dict[int, set[int]]) -> list[int]:
+def find_side_ids(conns: dict[int, set[int]]) -> list[int]:
     sideIds = []
 
-    # Find first corner ID
-    for id, conn in map.items():
+    # Find any corner ID
+    for id, conn in conns.items():
         if len(conn) == 2:
             sideIds.append(id)
             break
 
     while True:
-        for id in map[sideIds[-1]]:
+        for id in conns[sideIds[-1]]:
             if id in sideIds:
                 continue
-            if len(map[id]) == 2:
+            if len(conns[id]) == 2:
                 sideIds.append(id)
                 return sideIds
-            if len(map[id]) == 3:
+            if len(conns[id]) == 3:
                 sideIds.append(id)
                 break
 
     return sideIds
 
 
-def part1(input_file: str):
-    inp = get_input(input_file)
-    map = generate_all_connections(inp)
-
-    sideIds = find_side_ids(map)
-    w = len(sideIds)
-
-    id1 = sideIds[w // 2]
-    id2 = sideIds[w // 2 + 1]
-
-    visited = set(sideIds)
-    for i in range(w // 2):
-        for n1, n2 in product(map[id1], map[id2]):
-            if id1 in [n1, n2] or id2 in [n1, n2] or n1 in visited or n2 in visited:
-                continue
-            if n1 in map[n2] and n2 in map[n1]:
-                id1 = n1
-                id2 = n2
-                visited.add(id1)
-                visited.add(id2)
-                break
-    return id1
-
-
-def find_coordinates(map: dict[int, set[int]]) -> dict[int, tuple[int, int]]:
+def find_coordinates(
+    conns: dict[int, set[int]],
+) -> tuple[int, dict[int, tuple[int, int]]]:
     res = dict()
-    side_ids = find_side_ids(map)
+    side_ids = find_side_ids(conns)
+    w = len(side_ids)
     visited = set(side_ids)
     to_visit = deque(side_ids)
 
-    x = 0
-    y = 0
+    i = 0
     while len(to_visit) != 0:
         nxt = to_visit.popleft()
-        res[nxt] = (x, y)
-        x += 1
-        if x >= len(side_ids):
-            x = 0
-            y += 1
+        res[nxt] = (i % w, i // w)
+        i += 1
 
-        for n in map[nxt]:
+        for n in conns[nxt]:
             if n in visited:
                 continue
             visited.add(n)
             to_visit.append(n)
 
-    return res
+    return w, res
+
+
+def part1(input_file: str):
+    conns = get_input(input_file)
+    w, coords = find_coordinates(conns)
+    for id, c in coords.items():
+        if c[0] == w // 2 and c[1] == w // 2:
+            return id
 
 
 def part2(input_file: str, c1, c2, c3, id):
-    inp = get_input(input_file)
-    map = generate_all_connections(inp)
-    coords = find_coordinates(map)
+    conns = get_input(input_file)
+    _, coords = find_coordinates(conns)
 
     # Affine coordinate transformation
     X = np.stack([[*coords[1], 1], [*coords[2], 1], [*coords[3], 1]]).T
