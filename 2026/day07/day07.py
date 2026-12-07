@@ -2,9 +2,8 @@ import re
 
 import numpy as np
 
-from collections import deque, defaultdict
+from collections import defaultdict
 from dataclasses import dataclass
-from pprint import pp
 
 PART1_SAMPLE_ANSWER = "10185,13797"
 PART2_SAMPLE_ANSWER = "-5,-5"
@@ -34,11 +33,6 @@ class Between:
 
 Constraint = Precise | Relative | Between
 Constraints = dict[str, list[Constraint]]
-
-
-# A is between X and B
-# B is 10,10 to X
-# A is 0,0
 
 
 def get_input(
@@ -73,7 +67,7 @@ def solve(constraints: Constraints, search_id: str) -> tuple[int, int]:
     done = False
     while not done:
         done = True
-        for id,cc in constraints.items():
+        for id, cc in constraints.items():
             for c in cc:
                 if id in filtered and c in filtered[id]:
                     continue
@@ -158,10 +152,9 @@ def solve(constraints: Constraints, search_id: str) -> tuple[int, int]:
                 A = np.vstack([A, rowx, rowy])
                 B = np.concat((B, [0, 0]))
 
-    res,*_ = np.linalg.lstsq(A[1:], B[1:])
+    res, *_ = np.linalg.lstsq(A[1:], B[1:])
     i = column_indices[search_id]
-    print(res)
-    return int(res[i]), int(res[i + 1])
+    return int(np.round(res[i])), int(np.round(res[i + 1]))
 
 
 def part1(input_file: str):
