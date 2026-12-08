@@ -9,163 +9,92 @@ PART1_SAMPLE_ANSWER = "10185,13797"
 PART2_SAMPLE_ANSWER = "-5,-5"
 
 
-@dataclass
-class Precise:
-    id: str
-    x: int
-    y: int
-
-
-@dataclass
-class Relative:
-    id1: str
-    id2: str
-    x: int
-    y: int
-
-
-@dataclass
-class Between:
-    id1: str
-    id2: str
-    id3: str
-
-
-Constraint = Precise | Relative | Between
-Constraints = dict[str, list[Constraint]]
-
-
-def get_input(
-    file: str,
-) -> Constraints:
+def solve(file: str, solve_for: str) -> tuple[int, int]:
     with open(file, "r") as fd:
         inp = fd.read().strip().splitlines()
 
+    IDS_PATTERN = re.compile(r"([A-Z]+)")
     PRECISE_PATTERN = re.compile(r"(\w+) is at (\d+),(\d+)")
     RELATIVE_PATTERN = re.compile(r"(\w+) is ([+-]\d+),([+-]\d+) from (\w+)")
     BETWEEN_PATTERN = re.compile(r"(\w+) is between (\w+) and (\w+)")
 
-    constraints = defaultdict(list)
+    direct_correlations = defaultdict(set)
     for line in inp:
-        if (match := PRECISE_PATTERN.search(line)) is not None:
-            id, x, y = match.groups()
-            constraints[id].append(Precise(id, int(x), int(y)))
-        elif (match := RELATIVE_PATTERN.search(line)) is not None:
-            id1, x, y, id2 = match.groups()
-            constraints[id1].append(Relative(id1, id2, int(x), int(y)))
-        elif (match := BETWEEN_PATTERN.search(line)) is not None:
-            id1, id2, id3 = match.groups()
-            constraints[id1].append(Between(id1, id2, id3))
-    return constraints
+        ids = set(IDS_PATTERN.findall(line))
+        for id in ids:
+            direct_correlations[id].update(ids - {id})
 
+    def resolve_dependencies(id: str, output: set):
+        for id_corr in direct_correlations[id] - output:
+            output.update({id_corr})
+            resolve_dependencies(id_corr, output)
 
-def solve(constraints: Constraints, search_id: str) -> tuple[int, int]:
-    # Filter constraints
-    ids_of_interest = {search_id}
-    filtered = defaultdict(list)
-
-    done = False
-    while not done:
-        done = True
-        for id, cc in constraints.items():
-            for c in cc:
-                if id in filtered and c in filtered[id]:
-                    continue
-
-                if isinstance(c, Precise):
-                    if id in ids_of_interest:
-                        filtered[id].append(c)
-                        done = False
-                elif isinstance(c, Relative):
-                    touches = {c.id1, c.id2}
-                    if len(touches.intersection(ids_of_interest)) != 0:
-                        ids_of_interest.update(touches)
-                        filtered[id].append(c)
-                        done = False
-                elif isinstance(c, Between):
-                    touches = {c.id1, c.id2, c.id3}
-                    if len(touches.intersection(ids_of_interest)) != 0:
-                        ids_of_interest.update(touches)
-                        filtered[id].append(c)
-                        done = False
+    relevant_ids = set()
+    resolve_dependencies(solve_for, relevant_ids)
 
     column_indices = dict()
-    for i, id in enumerate(ids_of_interest):
+    for i, id in enumerate(relevant_ids):
         column_indices[id] = i * 2
 
-    A = np.array(np.zeros(len(ids_of_interest) * 2))
-    B = np.array([0])
-    for _, cc in filtered.items():
-        for c in cc:
+    A = []
+    B = []
 
-            if isinstance(c, Precise):
-                ix = column_indices[c.id]
-                iy = ix + 1
+    for line in inp:
+        ids = set(IDS_PATTERN.findall(line))
+        if len(ids & relevant_ids) == 0:
+            continue
 
-                rowx = np.zeros(len(ids_of_interest) * 2)
-                rowx[ix] = 1
+        if (match := PRECISE_PATTERN.search(line)) is not None:
+            id, x, y = match.groups()
 
-                rowy = np.zeros(len(ids_of_interest) * 2)
-                rowy[iy] = 1
+            A.append(np.zeros(len(relevant_ids) * 2))
+            A[-1][column_indices[id]] = 1
 
-                A = np.vstack([A, rowx, rowy])
-                B = np.concat((B, [c.x, c.y]))
+            A.append(np.zeros(len(relevant_ids) * 2))
+            A[-1][column_indices[id] + 1] = 1
 
-            elif isinstance(c, Relative):
-                ix1 = column_indices[c.id1]
-                iy1 = ix1 + 1
+            B += [int(x), int(y)]
 
-                ix2 = column_indices[c.id2]
-                iy2 = ix2 + 1
+        elif (match := RELATIVE_PATTERN.search(line)) is not None:
+            id1, x, y, id2 = match.groups()
 
-                rowx = np.zeros(len(ids_of_interest) * 2)
-                rowx[ix1] = 1
-                rowx[ix2] = -1
+            A.append(np.zeros(len(relevant_ids) * 2))
+            A[-1][column_indices[id1]] = 1
+            A[-1][column_indices[id2]] = -1
 
-                rowy = np.zeros(len(ids_of_interest) * 2)
-                rowy[iy1] = 1
-                rowy[iy2] = -1
+            A.append(np.zeros(len(relevant_ids) * 2))
+            A[-1][column_indices[id1] + 1] = 1
+            A[-1][column_indices[id2] + 1] = -1
 
-                A = np.vstack([A, rowx, rowy])
-                B = np.concat((B, [c.x, c.y]))
+            B += [int(x), int(y)]
 
-            elif isinstance(c, Between):
-                ix1 = column_indices[c.id1]
-                iy1 = ix1 + 1
+        elif (match := BETWEEN_PATTERN.search(line)) is not None:
+            id1, id2, id3 = match.groups()
 
-                ix2 = column_indices[c.id2]
-                iy2 = ix2 + 1
+            A.append(np.zeros(len(relevant_ids) * 2))
+            A[-1][column_indices[id1]] = -1
+            A[-1][column_indices[id2]] = 0.5
+            A[-1][column_indices[id3]] = 0.5
 
-                ix3 = column_indices[c.id3]
-                iy3 = ix3 + 1
+            A.append(np.zeros(len(relevant_ids) * 2))
+            A[-1][column_indices[id1] + 1] = -1
+            A[-1][column_indices[id2] + 1] = 0.5
+            A[-1][column_indices[id3] + 1] = 0.5
 
-                rowx = np.zeros(len(ids_of_interest) * 2)
-                rowx[ix1] = -1
-                rowx[ix2] = 0.5
-                rowx[ix3] = 0.5
+            B += [0, 0]
 
-                rowy = np.zeros(len(ids_of_interest) * 2)
-                rowy[iy1] = -1
-                rowy[iy2] = 0.5
-                rowy[iy3] = 0.5
-
-                A = np.vstack([A, rowx, rowy])
-                B = np.concat((B, [0, 0]))
-
-    res, *_ = np.linalg.lstsq(A[1:], B[1:])
-    i = column_indices[search_id]
+    res, *_ = np.linalg.lstsq(np.vstack(A), np.array(B))
+    i = column_indices[solve_for]
     return int(np.round(res[i])), int(np.round(res[i + 1]))
 
 
 def part1(input_file: str):
-    constraints = get_input(input_file)
-    x, y = solve(constraints, "SHOVEL")
+    x, y = solve(input_file, "SHOVEL")
     return f"{x},{y}"
 
 
 def part2(input_file: str):
-    constraints = get_input(input_file)
-    x, y = solve(constraints, "X")
+    x, y = solve(input_file, "X")
     return f"{x},{y}"
 
 
